@@ -1,0 +1,17 @@
+{
+  "name": "RibbonKey · 丝带钥匙本",
+  "short_name": "RibbonKey",
+  "description": "开源纯本地 AI 中转站余额与每日打卡手账",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fffdf9",
+  "theme_color": "#fffdf9",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.jpg?v=2",
+      "sizes": "256x256",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

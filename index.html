@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="ribbon">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="RibbonKey" />
+<meta name="theme-color" content="#fffdf9" id="meta-theme-color" />
+<meta property="og:title" content="RibbonKey · 丝带钥匙本" />
+<meta property="og:description" content="开源纯本地 AI 中转站手账：查余额、看模型、每日盖章签到与多主题" />
+<meta property="og:image" content="./banner.png" />
+<title>RibbonKey · 丝带钥匙本</title>
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.jpg" />
+<link rel="icon" type="image/jpeg" href="./apple-touch-icon.jpg" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+<div class="shell" id="app"></div>
+<div class="mask" id="mask" aria-hidden="true">
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="m-head"><h3 class="m-title" id="m-title"></h3><button type="button" class="m-close" id="m-close" aria-label="关闭">×</button></div>
+    <div class="m-body" id="m-body"></div>
+    <div class="m-foot" id="m-foot"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="./app.js?v=1"></script>
+</body>
+</html>

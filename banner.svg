@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+  <defs>
+    <!-- Stationery Grid Pattern -->
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ebc0cc" stroke-opacity="0.30" stroke-width="1"/>
+    </pattern>
+
+    <!-- Soft Pastel Auras -->
+    <radialGradient id="auraPink" cx="18%" cy="15%" r="52%">
+      <stop offset="0%" stop-color="#ffdce8" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#fffdf9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auraLav" cx="85%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#e5dcff" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#fffdf9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auraCream" cx="76%" cy="88%" r="45%">
+      <stop offset="0%" stop-color="#ffebd0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#fffdf9" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Ribbon Satin Gradient -->
+    <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f6aec3"/>
+      <stop offset="55%" stop-color="#e68da6"/>
+      <stop offset="100%" stop-color="#d77290"/>
+    </linearGradient>
+
+    <!-- Soft Card Drop Shadow -->
+    <filter id="cardShadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#c48698" flood-opacity="0.16"/>
+    </filter>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="126%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#c48698" flood-opacity="0.11"/>
+    </filter>
+  </defs>
+
+  <!-- Paper Base + Auras + Grid -->
+  <rect width="1280" height="640" fill="#fffdf9"/>
+  <rect width="1280" height="640" fill="url(#auraPink)"/>
+  <rect width="1280" height="640" fill="url(#auraLav)"/>
+  <rect width="1280" height="640" fill="url(#auraCream)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+
+  <!-- Outer Lace Stationery Frame -->
+  <rect x="34" y="34" width="1212" height="572" rx="30" fill="#ffffff" fill-opacity="0.56" stroke="#f0cfd9" stroke-width="1.5"/>
+  <rect x="46" y="46" width="1188" height="548" rx="22" fill="none" stroke="#f2cdd8" stroke-width="1.5" stroke-dasharray="6 6"/>
+
+  <!-- Subtle Decorative Corner Sparkles -->
+  <g fill="#e68da6" opacity="0.65">
+    <path d="M 88 86 L 91 95 L 100 98 L 91 101 L 88 110 L 85 101 L 76 98 L 85 95 Z"/>
+    <path d="M 656 122 L 658 128 L 664 130 L 658 132 L 656 138 L 654 132 L 648 130 L 654 128 Z" fill="#b49be8"/>
+    <path d="M 1188 532 L 1191 540 L 1199 543 L 1191 546 L 1188 554 L 1185 546 L 1177 543 L 1185 540 Z" fill="#e68da6"/>
+    <circle cx="622" cy="512" r="4" fill="#f3c685"/>
+    <circle cx="1162" cy="108" r="4.5" fill="#f9c6d4"/>
+  </g>
+
+  <!-- ==================== LEFT SIDE: BRAND HERO ==================== -->
+  <g transform="translate(96, 128)">
+    <!-- Cute Satin Ribbon Bow Illustration -->
+    <g transform="translate(0, 0)">
+      <!-- Left Loop -->
+      <path d="M 38 26 C 14 4, 2 14, 6 30 C 10 44, 26 42, 38 30 Z" fill="url(#ribbonGrad)" stroke="#c96584" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- Right Loop -->
+      <path d="M 44 26 C 68 4, 80 14, 76 30 C 72 44, 56 42, 44 30 Z" fill="url(#ribbonGrad)" stroke="#c96584" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- Left Tail -->
+      <path d="M 36 33 L 20 56 L 30 52 L 35 60 L 40 35 Z" fill="#f2a2b9" stroke="#c96584" stroke-width="1.3" stroke-linejoin="round"/>
+      <!-- Right Tail -->
+      <path d="M 46 33 L 62 56 L 52 52 L 47 60 L 42 35 Z" fill="#f2a2b9" stroke="#c96584" stroke-width="1.3" stroke-linejoin="round"/>
+      <!-- Center Knot -->
+      <rect x="34" y="21" width="14" height="15" rx="6" fill="#e27a98" stroke="#c96584" stroke-width="1.4"/>
+      <ellipse cx="40" cy="26" rx="3" ry="1.8" fill="#ffffff" opacity="0.45"/>
+    </g>
+
+    <!-- Kicker Pill -->
+    <g transform="translate(96, 12)">
+      <rect x="0" y="0" width="258" height="34" rx="17" fill="#fff0f5" stroke="#f0b4c6" stroke-width="1.2"/>
+      <text x="129" y="22" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="14" font-weight="600" fill="#c85a7c" letter-spacing="1.4">丝带钥匙本 · OPEN SOURCE</text>
+    </g>
+
+    <!-- Main Serif Title -->
+    <text x="0" y="148" font-family="Georgia, 'Noto Serif CJK SC', 'Songti SC', serif" font-size="84" font-weight="400" fill="#4e343b" letter-spacing="-1.5">RibbonKey</text>
+
+    <!-- Subtitle -->
+    <text x="4" y="200" font-family="'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="23" font-weight="400" fill="#8c5b69">纯本地 AI 中转站余额查询与每日盖章手账</text>
+
+    <!-- Feature Pills Row -->
+    <g transform="translate(0, 236)">
+      <rect x="0" y="0" width="154" height="40" rx="20" fill="#fff0f5" stroke="#f0b4c6" stroke-width="1.2"/>
+      <text x="77" y="25" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="14.5" font-weight="600" fill="#c85a7c">♥ 纯本地零后端</text>
+
+      <rect x="168" y="0" width="186" height="40" rx="20" fill="#f4efff" stroke="#cbb8ed" stroke-width="1.2"/>
+      <text x="261" y="25" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="14.5" font-weight="600" fill="#7c5ec4">✦ New-API · Sub2API</text>
+
+      <rect x="368" y="0" width="144" height="40" rx="20" fill="#fff5e6" stroke="#e8c391" stroke-width="1.2"/>
+      <text x="440" y="25" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="14.5" font-weight="600" fill="#b8762c">✿ 5 套手账配色</text>
+    </g>
+
+    <!-- Footer Repo Badge -->
+    <g transform="translate(0, 326)">
+      <line x1="0" y1="0" x2="512" y2="0" stroke="#f0cfd9" stroke-width="1.2" stroke-dasharray="5 5"/>
+      <text x="2" y="34" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15.5" fill="#a87c8a">github.com/rovenus902/RibbonKey</text>
+      <text x="510" y="34" text-anchor="end" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="14" fill="#b88a97">MIT License · 免费开源</text>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT SIDE: FLOATING SCRAPBOOK CARDS ==================== -->
+  <!-- Card 1: Today's Heart Stamp Strip -->
+  <g transform="translate(696, 94) rotate(-2.2)" filter="url(#cardShadow)">
+    <rect x="0" y="0" width="466" height="122" rx="22" fill="#ffffff" stroke="#f1d3dc" stroke-width="1.5"/>
+    <rect x="8" y="8" width="450" height="106" rx="16" fill="none" stroke="#f4d7df" stroke-width="1.3" stroke-dasharray="5 5"/>
+    <!-- Washi Tape -->
+    <rect x="28" y="-9" width="62" height="16" rx="4" fill="#f9c6d4" opacity="0.9" transform="rotate(-3 59 -1)"/>
+
+    <text x="28" y="42" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="13.5" fill="#b07b8a">今日手账印章 · 共 4 站</text>
+
+    <!-- Heart Stamp Dots -->
+    <g transform="translate(28, 56)">
+      <circle cx="17" cy="17" r="16" fill="#fbe2ea" stroke="#e68da6" stroke-width="1.4"/>
+      <text x="17" y="22" text-anchor="middle" font-size="14" fill="#d85c80">♥</text>
+
+      <circle cx="58" cy="17" r="16" fill="#fbe2ea" stroke="#e68da6" stroke-width="1.4"/>
+      <text x="58" y="22" text-anchor="middle" font-size="14" fill="#d85c80">♥</text>
+
+      <circle cx="99" cy="17" r="16" fill="#fbe2ea" stroke="#e68da6" stroke-width="1.4"/>
+      <text x="99" y="22" text-anchor="middle" font-size="14" fill="#d85c80">♥</text>
+
+      <circle cx="140" cy="17" r="16" fill="#ffffff" stroke="#e2bdc8" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <text x="140" y="22" text-anchor="middle" font-size="14" fill="#d9b7c2">♡</text>
+
+      <text x="172" y="22" font-family="Georgia, serif" font-size="16" font-weight="600" fill="#704c56">3/4</text>
+    </g>
+
+    <!-- Stamp CTA Pill -->
+    <rect x="316" y="43" width="122" height="38" rx="19" fill="#fff0f5" stroke="#eb9db4" stroke-width="1.3"/>
+    <text x="377" y="67" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="14" font-weight="600" fill="#c85a7c">一键盖章 (1)</text>
+  </g>
+
+  <!-- Card 2: Mochi API Site Card -->
+  <g transform="translate(718, 252) rotate(1.6)" filter="url(#cardShadow)">
+    <rect x="0" y="0" width="460" height="148" rx="22" fill="#ffffff" stroke="#f1d3dc" stroke-width="1.5"/>
+    <rect x="8" y="8" width="444" height="132" rx="16" fill="none" stroke="#f4d7df" stroke-width="1.3" stroke-dasharray="5 5"/>
+    <!-- Lavender Washi Tape -->
+    <rect x="28" y="-9" width="64" height="16" rx="4" fill="#d7ccf8" opacity="0.92" transform="rotate(-2 60 -1)"/>
+
+    <text x="28" y="48" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="19" font-weight="700" fill="#4e343b">Mochi API</text>
+    <rect x="134" y="29" width="46" height="24" rx="8" fill="#fdf1f4"/>
+    <text x="157" y="46" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="12" font-weight="600" fill="#b86a80">主力</text>
+
+    <text x="28" y="74" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#a8808c">api.mochi.cafe · Claude / Gemini 稳定直连</text>
+
+    <text x="432" y="52" text-anchor="end" font-family="Georgia, serif" font-size="26" fill="#4e343b">$48.60</text>
+    <text x="432" y="73" text-anchor="end" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="12" fill="#be96a2">42 模型</text>
+
+    <line x1="28" y1="94" x2="432" y2="94" stroke="#f2d5dd" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+    <text x="28" y="122" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="13.5" fill="#996b78">打开    模型    复制API    编辑</text>
+
+    <rect x="336" y="102" width="96" height="30" rx="15" fill="#eef7f1" stroke="#bde2cb" stroke-width="1.2"/>
+    <text x="384" y="121" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="13" font-weight="600" fill="#458562">已盖章 ♥</text>
+  </g>
+
+  <!-- Card 3: Butter Tape Site Card -->
+  <g transform="translate(682, 434) rotate(-1.4)" filter="url(#softShadow)">
+    <rect x="0" y="0" width="460" height="122" rx="22" fill="#ffffff" stroke="#f1d3dc" stroke-width="1.5"/>
+    <rect x="8" y="8" width="444" height="106" rx="16" fill="none" stroke="#f4d7df" stroke-width="1.3" stroke-dasharray="5 5"/>
+    <!-- Butter Washi Tape -->
+    <rect x="32" y="-9" width="60" height="16" rx="4" fill="#fce0ae" opacity="0.92" transform="rotate(-2.5 62 -1)"/>
+
+    <text x="28" y="48" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="18.5" font-weight="700" fill="#4e343b">Sugar Relay</text>
+    <rect x="148" y="29" width="58" height="24" rx="8" fill="#fff5e6"/>
+    <text x="177" y="46" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="12" font-weight="600" fill="#b8762c">Sub2API</text>
+    <text x="28" y="74" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#a8808c">relay.sugar.cafe · 每日签到领额度</text>
+
+    <text x="432" y="50" text-anchor="end" font-family="Georgia, serif" font-size="25" fill="#4e343b">¥82.00</text>
+    <rect x="344" y="70" width="88" height="30" rx="15" fill="#fff0f5" stroke="#f0b4c6" stroke-width="1.2"/>
+    <text x="388" y="89" text-anchor="middle" font-family="'Noto Sans CJK SC', 'PingFang SC', sans-serif" font-size="13" font-weight="600" fill="#c85a7c">打卡 ♡</text>
+  </g>
+</svg>
