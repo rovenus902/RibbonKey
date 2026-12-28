@@ -460,12 +460,14 @@
     const starSvg = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.2 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.2 5.9-.9Z"/></svg>';
     const pinSvg = '<svg viewBox="0 0 24 24"><path d="M12 17v5M7 4h10l-1.5 6 2.5 3H6l2.5-3L7 4Z"/></svg>';
     const refSvg = '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+    const modSvg = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
     openModal({
       title: site.name,
       bodyHTML:
         '<div class="det-top">'
           + '<button type="button" class="chip' + (site.starred ? ' on' : '') + '" id="d-star">' + starSvg + '<span>' + (site.starred ? '已收藏' : '收藏') + '</span></button>'
           + '<button type="button" class="chip' + (site.pinned ? ' on' : '') + '" id="d-pin">' + pinSvg + '<span>' + (site.pinned ? '已置顶' : '置顶') + '</span></button>'
+          + '<button type="button" class="chip" id="d-mod">' + modSvg + '<span>模型</span></button>'
           + '<button type="button" class="chip" id="d-bal"><span>余额 <b id="d-bal-v">' + esc(fmtBal(site)) + '</b></span>' + refSvg + '</button>'
         + '</div>'
         + '<div class="sheet">'
@@ -483,7 +485,8 @@
     });
     $('d-star').onclick = () => { site.starred = !site.starred; saveStore(); render(); openDetail(site.id); };
     $('d-pin').onclick = () => { site.pinned = !site.pinned; saveStore(); render(); openDetail(site.id); };
-    $('d-bal').onclick = async () => { $('d-bal-v').textContent = '查询中…'; await queryBalance(site, false); if ($('d-bal-v')) $('d-bal-v').textContent = fmtBal(site); render(); };
+    $('d-mod').onclick = () => { closeModal(); void openModels(site); };
+    $('d-bal').onclick = async () => { const b = $('d-bal'); b.classList.add('spin'); $('d-bal-v').textContent = '查询中…'; await queryBalance(site, false); b.classList.remove('spin'); if ($('d-bal-v')) $('d-bal-v').textContent = fmtBal(site); render(); };
     $('d-cp-url').onclick = () => copyText(site.url, '网址');
     $('d-cp-api').onclick = () => copyText(getApiBase(site), 'API 地址');
     $('d-cp-key').onclick = () => copyText(site.apiKey, '密钥');
@@ -535,7 +538,7 @@
             };
             if (editing) Object.assign(editing, next); else store.sites.unshift(next);
             saveStore(); render(); toast(editing ? '已保存' : '已添加站点');
-            void (async () => { const t = editing || next; if (!editing) await detectCapabilities(t); if (!t.balance && (t.apiKey || t.accessToken || t.cookie)) await queryBalance(t, true); render(); })();
+            void (async () => { const t = editing || next; if (!editing) await detectCapabilities(t); if (t.apiKey || t.accessToken || t.cookie) { await queryBalance(t, true); render(); } })();
           }
         },
       ],
@@ -750,7 +753,7 @@
       });
       added++;
     });
-    if (added) { saveStore(); render(); }
+    if (added) { saveStore(); render(); setTimeout(() => void autoRefreshBalances(true), 250); }
     return added;
   }
 
@@ -1048,8 +1051,40 @@
     }
   }
 
+  let autoRefreshBusy = false;
+  async function autoRefreshBalances(force = false) {
+    if (autoRefreshBusy) return;
+    const now = Date.now();
+    const staleMs = 3 * 60 * 1000;
+    const targets = store.sites.filter(s =>
+      (s.apiKey || s.accessToken || s.cookie)
+      && (force || !s.balanceUpdatedAt || (now - Number(s.balanceUpdatedAt)) >= staleMs)
+    );
+    if (!targets.length) return;
+    autoRefreshBusy = true;
+    try {
+      let idx = 0;
+      const workers = Array.from({ length: Math.min(3, targets.length) }, async () => {
+        while (idx < targets.length) {
+          const site = targets[idx++];
+          try {
+            if (await queryBalance(site, true)) render();
+          } catch {}
+        }
+      });
+      await Promise.all(workers);
+    } finally {
+      autoRefreshBusy = false;
+    }
+  }
+
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void autoRefreshBalances(false);
+  });
+  window.addEventListener('pageshow', () => { void autoRefreshBalances(false); });
 
   render();
+  setTimeout(() => void autoRefreshBalances(false), 500);
 })();
