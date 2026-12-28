@@ -443,7 +443,7 @@
           const success = j?.success === true || (j?.success == null && [0,200].includes(j?.code));
           if (r?.ok && j && !negative && (success || already)) {
             site.lastCheckinDate = todayKey(); site.lastCheckinAt = Date.now(); site.lastCheckinMsg = msg || (already ? '今日已签到' : '签到成功');
-            saveStore(); void queryBalance(site, true).then(render);
+            saveStore(); void refreshCardBalance(site, true);
             if (!silent) toast(site.name + '：' + site.lastCheckinMsg);
             return { ok: true };
           }
@@ -524,7 +524,7 @@
     $('d-star').onclick = () => { site.starred = !site.starred; saveStore(); render(); openDetail(site.id); };
     $('d-pin').onclick = () => { site.pinned = !site.pinned; saveStore(); render(); openDetail(site.id); };
     $('d-mod').onclick = () => { closeModal(); void openModels(site); };
-    $('d-bal').onclick = async () => { const b = $('d-bal'); b.classList.add('spin'); $('d-bal-v').textContent = '查询中…'; await queryBalance(site, false); b.classList.remove('spin'); if ($('d-bal-v')) $('d-bal-v').textContent = fmtBal(site); render(); };
+    $('d-bal').onclick = async () => { const b = $('d-bal'); b.classList.add('spin'); $('d-bal-v').textContent = '查询中…'; await refreshCardBalance(site, false); b.classList.remove('spin'); if ($('d-bal-v')) $('d-bal-v').textContent = fmtBal(site); };
     $('d-cp-url').onclick = () => copyText(site.url, '网址');
     $('d-cp-api').onclick = () => copyText(getApiBase(site), 'API 地址');
     $('d-cp-key').onclick = () => copyText(site.apiKey, '密钥');
@@ -944,6 +944,22 @@
   }
 
   let shellMounted = false;
+  const shownCards = new Set();
+  let stampedIds = new Set();
+
+  async function refreshCardBalance(site, silent) {
+    const type = site.checkinType;
+    const ok = await queryBalance(site, silent);
+    if (type !== site.checkinType) {
+      render();
+    } else if (ok) {
+      const card = Array.from($('rk-list').querySelectorAll('.card')).find(el => el.dataset.id === site.id);
+      const label = card?.querySelector('.c-bal');
+      const value = fmtBal(site);
+      if (label && label.textContent !== value) label.textContent = value;
+    }
+    return ok;
+  }
   function mountShell() {
     if (shellMounted) return;
     shellMounted = true;
@@ -1015,8 +1031,9 @@
           const chkCls = s.checkinType === 'none' ? ' chk-none' : (done ? ' chk-done' : '');
           const hostTxt = getOrigin(s.url || s.apiBase).replace(/^https?:\/\//, '') || s.url || '未填网址';
           const isPicked = batchMode && picked.has(s.id);
-          const delay = Math.min(idx, 8) * 20;
-          return '<article class="card' + (isPicked ? ' picked' : '') + '" data-id="' + esc(s.id) + '" style="animation-delay:' + delay + 'ms">'
+          const motion = shownCards.has(s.id) ? 'animation:none' : 'animation-delay:' + Math.min(idx, 8) * 20 + 'ms';
+          shownCards.add(s.id);
+          return '<article class="card' + (isPicked ? ' picked' : '') + '" data-id="' + esc(s.id) + '" style="' + motion + '">'
             + '<div class="washi" style="background:' + washiFor(s.id) + '"></div>'
             + '<div class="card-inner">'
               + '<div>'
@@ -1052,7 +1069,7 @@
       card.addEventListener('pointermove', cancel); card.addEventListener('pointercancel', cancel);
       card.addEventListener('pointerup', e => { cancel(); if (held || e.target.closest('button')) return; if (batchMode) { if (picked.has(id)) picked.delete(id); else picked.add(id); render(); } else openDetail(id); });
     });
-    listEl.querySelectorAll('[data-ref]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = sites.find(x => x.id === b.dataset.ref); if (!s) return; b.classList.add('spin'); await queryBalance(s, false); b.classList.remove('spin'); render(); });
+    listEl.querySelectorAll('[data-ref]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = sites.find(x => x.id === b.dataset.ref); if (!s) return; b.classList.add('spin'); await refreshCardBalance(s, false); b.classList.remove('spin'); });
     listEl.querySelectorAll('[data-home]').forEach(b => b.onclick = e => { e.stopPropagation(); const s = sites.find(x => x.id === b.dataset.home); if (!s) return; const u = getOrigin(s.url || s.apiBase) || s.url; if (!u) return toast('未填写站点网址'); window.open(u, '_blank', 'noopener'); });
     listEl.querySelectorAll('[data-cpapi]').forEach(b => b.onclick = e => { e.stopPropagation(); const s = sites.find(x => x.id === b.dataset.cpapi); if (s) void copyText(getApiBase(s), 'API 地址'); });
     listEl.querySelectorAll('[data-chk]').forEach(b => b.onclick = async e => { e.stopPropagation(); const s = sites.find(x => x.id === b.dataset.chk); if (!s) return; await doCheckin(s, false); render(); });
@@ -1068,9 +1085,11 @@
     const maxDots = 6;
     const shownStamps = checkable.slice(0, maxDots).map(s => {
       const done = isDoneToday(s);
-      return '<span class="stamp-dot' + (done ? ' done' : '') + '" title="' + esc(s.name) + (done ? ' · 已盖章' : ' · 待打卡') + '">' + (done ? '♥' : '♡') + '</span>';
+      const motion = done && stampedIds.has(s.id) ? ' style="animation:none"' : '';
+      return '<span' + motion + ' class="stamp-dot' + (done ? ' done' : '') + '" title="' + esc(s.name) + (done ? ' · 已盖章' : ' · 待打卡') + '">' + (done ? '♥' : '♡') + '</span>';
     }).join('') + (checkable.length > maxDots ? '<span class="stamp-count">+' + (checkable.length - maxDots) + '</span>' : '');
 
+    stampedIds = new Set(checked.map(s => s.id));
     $('rk-stamps').innerHTML =
       '<div class="stamp-inner">'
         + '<div class="stamp-left">'
@@ -1135,7 +1154,7 @@
         while (idx < targets.length) {
           const site = targets[idx++];
           try {
-            if (await queryBalance(site, true)) render();
+            await refreshCardBalance(site, true);
           } catch {}
         }
       });
