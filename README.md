@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="./banner.svg" alt="RibbonKey · 丝带钥匙本" width="100%" />
-</p>
-
 # RibbonKey · 丝带钥匙本 🎀
 
 一款开源、纯静态、零服务器依赖的 **AI 中转站余额与每日打卡手账**，采用原创蝴蝶结方格手账设计（方格纸 + 纸胶带 + 蕾丝虚线框 + 爱心盖章）。
