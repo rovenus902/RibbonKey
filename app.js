@@ -29,16 +29,28 @@
     } catch {}
     return { theme: 'ribbon', sites: [], groups: [], proxyUrl: '', ratio: 500000 };
   }
-  function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} }
-  function applyTheme(id) {
+  let unsaved = false;
+  function saveStore() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+      if (unsaved) { unsaved = false; toast('已恢复本地保存'); }
+      return true;
+    } catch {
+      unsaved = true;
+      toast('本地保存失败，请先导出备份再刷新');
+      return false;
+    }
+  }
+  function applyTheme(id, persist = true) {
     const t = THEMES.find(x => x.id === id) || THEMES[0];
     store.theme = t.id;
     document.documentElement.setAttribute('data-theme', t.id);
     const meta = document.getElementById('meta-theme-color');
     if (meta) meta.setAttribute('content', t.meta);
-    saveStore();
+    if (persist) saveStore();
   }
-  applyTheme(store.theme);
+  // Initial paint must not overwrite storage on a failed read.
+  applyTheme(store.theme, false);
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,8 +66,9 @@
   const isKnownNoCheckin = u => { const o = getOrigin(u); if (!o) return false; try { return NO_CHECKIN_RE.test(new URL(o).hostname); } catch { return false; } };
 
   function toast(msg, ms = 2600) {
+    if (unsaved) msg = '本地保存失败，刷新会丢失更改，请立即导出备份';
     const el = $('toast'); el.textContent = msg; el.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+    clearTimeout(toastTimer); if (unsaved) return; toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   }
   async function copyText(txt, label = '内容') {
     const s = String(txt || '').trim();
@@ -166,7 +179,7 @@
   async function detectCapabilities(site) {
     const origin = getOrigin(site.url || site.apiBase);
     if (!origin) return null;
-    if (isKnownNoCheckin(origin)) { site.checkinType = 'none'; site.checkinDetected = 'no'; saveStore(); return 'no'; }
+    if (isKnownNoCheckin(origin)) { if (site.checkinType === 'auto' && !site.checkinUrl) site.checkinType = 'none'; site.checkinDetected = 'no'; saveStore(); return 'no'; }
     let detected = null;
     try {
       const st = await proxyReq(origin + '/api/status', 'GET', { Origin: origin, Referer: origin + '/' }, null, 7500);
@@ -191,20 +204,20 @@
           if (d[k] === true || d[k] === 1 || d[k] === 'true') hasTrue = true;
           else if (d[k] === false || d[k] === 0 || d[k] === 'false') hasFalse = true;
         }
-        if (hasTrue) { detected = 'yes'; if (site.checkinType === 'none') site.checkinType = 'auto'; }
-        else if (hasFalse) { detected = 'no'; site.checkinType = 'none'; }
+        if (hasTrue) { detected = 'yes'; }
+        else if (hasFalse) { detected = 'no'; }
         if (!detected && (d.system_name || d.version || typeof d.quota_per_unit === 'number')) {
           let allNotFound = true;
           for (const ep of ['/api/user/checkin', '/api/user/check_in']) {
             const pr = await proxyReq(origin + ep, 'GET', userHeaders(site, origin), null, 6000);
             if ([200, 400, 401, 403].includes(pr?.status)) {
               const mTxt = String(pr?.json?.message || pr?.json?.msg || '');
-              if (/未开启|未启用|未开放|不支持|已关闭|disabled|not enabled/i.test(mTxt)) { detected = 'no'; site.checkinType = 'none'; allNotFound = false; break; }
+              if (/未开启|未启用|未开放|不支持|已关闭|disabled|not enabled/i.test(mTxt)) { detected = 'no'; allNotFound = false; break; }
               allNotFound = false; detected = 'yes'; break;
             }
-            if (pr?.status && pr.status !== 404 && pr.status !== 405) allNotFound = false;
+            if (![404,405].includes(pr?.status)) allNotFound = false;
           }
-          if (!detected && allNotFound) { detected = 'no'; site.checkinType = 'none'; }
+          if (!detected && allNotFound) { detected = 'no'; }
         }
       } else if (st?.status === 404) {
         let subOrg = origin;
@@ -223,16 +236,20 @@
           const pr2 = await proxyReq(subOrg + '/api/v1/user/checkin', 'GET', userHeaders(site, subOrg), null, 6000);
           if ([200, 400, 401, 403].includes(pr2?.status)) {
             const mTxt = String(pr2?.json?.message || pr2?.json?.msg || '');
-            if (/未开启|未启用|未开放|不支持|已关闭|disabled|not enabled/i.test(mTxt)) { detected = 'no'; site.checkinType = 'none'; }
-            else { detected = 'yes'; if (site.checkinType === 'none') site.checkinType = 'auto'; }
-          } else if (pr2?.status === 404 || pr2?.status === 405) { detected = 'no'; site.checkinType = 'none'; }
+            if (/未开启|未启用|未开放|不支持|已关闭|disabled|not enabled/i.test(mTxt)) { detected = 'no'; }
+            else { detected = 'yes'; }
+          } else if (pr2?.status === 404 || pr2?.status === 405) { detected = 'no'; }
         } else {
           const pr = await proxyReq(origin + '/api/user/checkin', 'GET', userHeaders(site, origin), null, 5500);
-          if (pr?.status === 404 || pr?.status === 405) { detected = 'no'; site.checkinType = 'none'; }
+          if (pr?.status === 404 || pr?.status === 405) { detected = 'no'; }
         }
       }
     } catch {}
-    if (detected) { site.checkinDetected = detected; saveStore(); }
+    if (detected) {
+      if (detected === 'no' && site.checkinType === 'auto' && !site.checkinUrl) site.checkinType = 'none';
+      site.checkinDetected = detected;
+      saveStore();
+    }
     return detected;
   }
 
@@ -352,16 +369,21 @@
         const apiBase = getApiBase(site);
         const sub = await proxyReq(apiBase.replace(/\/v1$/i, '') + '/v1/dashboard/billing/subscription', 'GET', { Authorization: 'Bearer ' + key });
         const hard = Number(sub?.json?.hard_limit_usd);
-        if (sub?.ok && Number.isFinite(hard)) {
+        if (sub?.ok && sub.json?.success !== false && ['number','string'].includes(typeof sub.json?.hard_limit_usd) && String(sub.json.hard_limit_usd).trim() && Number.isFinite(hard) && hard >= 0) {
           if (hard >= 100000) sawUnlimited = true;
           else {
-            let used = 0;
+            let used = null;
             try {
               const end = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
               const start = new Date(Date.now() - 99 * 86400000).toISOString().slice(0, 10);
               const u = await proxyReq(apiBase.replace(/\/v1$/i, '') + '/v1/dashboard/billing/usage?start_date=' + start + '&end_date=' + end, 'GET', { Authorization: 'Bearer ' + key });
-              if (u?.ok && Number.isFinite(Number(u?.json?.total_usage))) used = Number(u.json.total_usage) / 100;
+              const value = u?.json?.total_usage;
+              if (u?.ok && u.json?.success !== false && ['number','string'].includes(typeof value) && String(value).trim() && Number.isFinite(+value) && +value >= 0) used = +value / 100;
             } catch {}
+            if (used === null) {
+              if (!silent) toast('用量查询失败，已保留原余额');
+              return false;
+            }
             site.balance = fmtNum(Math.max(0, hard - used) * rate); site.balanceUpdatedAt = Date.now(); saveStore();
             if (!silent) toast(site.name + ' 余额：' + fmtBal(site));
             return true;
@@ -376,10 +398,32 @@
     return false;
   }
 
+  function visitCheckin(site) {
+    const origin = getOrigin(site.url || site.apiBase);
+    try {
+      const url = new URL(site.checkinUrl || origin, origin || undefined);
+      if (!/^https?:$/.test(url.protocol)) throw Error();
+      window.open(url.href, '_blank', 'noopener');
+    } catch { toast('请检查签到网址'); }
+  }
+  function manualCheckin(site, reason = '') {
+    openModal({
+      title: '手动签到',
+      bodyHTML: '<p class="subtxt">' + esc(site.name) + ' · ' + esc(reason) + ' 在网站签到成功后，回来确认打卡。</p>',
+      buttons: [
+        { label: '去签到', onClick: () => { visitCheckin(site); return false; } },
+        { label: '确认已签到', primary: true, onClick: () => {
+          site.lastCheckinDate = todayKey(); site.lastCheckinAt = Date.now(); site.lastCheckinMsg = '手动打卡';
+          saveStore(); render(); toast('已打卡');
+        } },
+      ],
+    });
+    return { ok: false, manual: true };
+  }
+
   async function doCheckin(site, silent = false) {
     if (site.checkinType === 'none') { if (!silent) toast('该站点已设为无签到'); return { ok: false }; }
     const origin = getOrigin(site.url || site.apiBase);
-    const today = todayKey();
     const hasCred = !!(site.accessToken || site.cookie);
     const customUrl = String(site.checkinUrl || '').trim();
 
@@ -394,9 +438,11 @@
           const r = await proxyReq(ep, 'POST', userHeaders(site, origin), {});
           const j = r?.json;
           const msg = String(j?.message || j?.msg || j?.data?.message || '').trim();
-          const already = /已签到|重复|already|checked/i.test(msg);
-          if (r?.ok && j && (j.success === true || j.code === 0 || j.code === 200 || already)) {
-            site.lastCheckinDate = today; site.lastCheckinAt = Date.now(); site.lastCheckinMsg = msg || (already ? '今日已签到' : '签到成功');
+          const negative = /未签|尚未|失败|不能|不可|未完成|未成功|未开启|未启用|已关闭|\b(?:not|never|failed|failure|disabled|unsuccessful|error|unchecked)\b/i.test(msg);
+          const already = /^(?:您|你|用户)?(?:今天|今日)?(?:已经|已)(?:成功)?签到(?:过|了)?[!！。.\s]*$|^(?:you(?:'ve| have)?\s+)?already (?:checked in|signed in)(?: today)?[!.\s]*$/i.test(msg);
+          const success = j?.success === true || (j?.success == null && [0,200].includes(j?.code));
+          if (r?.ok && j && !negative && (success || already)) {
+            site.lastCheckinDate = todayKey(); site.lastCheckinAt = Date.now(); site.lastCheckinMsg = msg || (already ? '今日已签到' : '签到成功');
             saveStore(); void queryBalance(site, true).then(render);
             if (!silent) toast(site.name + '：' + site.lastCheckinMsg);
             return { ok: true };
@@ -405,27 +451,19 @@
           if (msg) lastMsg = msg;
           else if (r?.status === 403) lastMsg = '站点开启了人机验证，需打开网页手动签到';
           else if (r?.status === 401) lastMsg = '访问令牌或 Cookie 已失效';
+          if (!r?.status || r.status === 429 || r.status >= 500) break;
         } catch (e) { lastMsg = e?.message || '请求失败'; }
       }
-      if (!lastMsg || /未开启|未启用|未开放|不支持|已关闭|disabled|not enabled/i.test(lastMsg)) {
-        site.checkinType = 'none'; site.checkinDetected = 'no'; saveStore();
-        if (!silent) toast('检测到「' + site.name + '」未开启签到功能，已自动归入无签到');
-        return { ok: false, noCheckin: true };
-      }
-      if (!silent) toast(lastMsg + '，可点首页手动签到', 3200);
+      if (!silent) return manualCheckin(site, lastMsg || '未能确认签到结果。');
       return { ok: false, manual: true };
     }
 
     if (silent) return { ok: false, manual: true };
     if (isDoneToday(site)) {
-      if (confirm('今日已标记签到，要取消今日签到状态吗？')) { site.lastCheckinDate = ''; site.lastCheckinMsg = ''; saveStore(); render(); toast('已重置为待签到'); }
+      if (confirm('今日已标记签到，要取消今日签到状态吗？')) { site.lastCheckinDate = ''; site.lastCheckinAt = 0; site.lastCheckinMsg = ''; saveStore(); render(); toast('已重置为待签到'); }
       return { ok: true };
     }
-    const target = customUrl && /^https?:\/\//i.test(customUrl) ? customUrl : (origin || site.url);
-    if (target) window.open(target, '_blank', 'noopener');
-    site.lastCheckinDate = today; site.lastCheckinAt = Date.now(); site.lastCheckinMsg = '手动打卡';
-    saveStore(); render(); toast('已打开站点并标记今日已签到');
-    return { ok: true };
+    return manualCheckin(site);
   }
 
   async function openModels(site) {
@@ -644,11 +682,11 @@
             if (/^[\[{]/.test(raw)) {
               try {
                 const j = JSON.parse(raw);
-                const n = importParsedJson(j);
-                if (n) { toast('已从 JSON 导入 ' + n + ' 个站点 🎀'); return; }
-              } catch {}
+                return importBackup(j);
+              } catch { toast('JSON 格式无效'); return false; }
             }
             const grp = $('bp-grp').value.trim(), chk = $('bp-chk').value; let added = 0;
+            const seen = new Set(store.sites.map(identity)); let skipped = 0;
             for (const line of raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
               const um = line.match(/https?:\/\/[^\s|,;，；]+/i), km = line.match(/\b(?:sk|ak|pk|rk|key)-[A-Za-z0-9._-]{8,}/i);
               const rawUrl = um ? um[0].replace(/[),.;，。；]+$/, '') : '', apiKey = km ? km[0] : '';
@@ -660,15 +698,18 @@
               if (parts.length >= 2) { name = parts[0]; note = parts.slice(1).join(' '); }
               else if (parts.length === 1) { const ws = parts[0].split(/\s+/); name = ws[0]; note = ws.slice(1).join(' '); }
               if (!name) name = origin.replace(/^https?:\/\//, '').split('/')[0] || '中转站';
-              store.sites.unshift({
+              const candidate = {
                 id: uid(), name: name.slice(0, 40), url: origin || rawUrl, apiBase, apiKey, accessToken: '', userId: '', cookie: '',
-                checkinType: isKnownNoCheckin(origin || rawUrl) ? 'none' : chk, checkinDetected: isKnownNoCheckin(origin || rawUrl) ? 'no' : '',
+                checkinType: chk === 'auto' && isKnownNoCheckin(origin || rawUrl) ? 'none' : chk, checkinDetected: isKnownNoCheckin(origin || rawUrl) ? 'no' : '',
                 checkinUrl: '', currency: '¥', quotaRatio: 500000, exchangeRate: 1, balance: '', group: grp, note: note.slice(0, 120),
                 pinned: false, starred: false, lastCheckinAt: 0, lastCheckinDate: '', lastCheckinMsg: '', modelsCache: [], createdAt: Date.now(),
-              });
+              };
+              const key = identity(candidate);
+              if (seen.has(key)) { skipped++; continue; }
+              seen.add(key); store.sites.unshift(candidate);
               added++;
             }
-            if (!added) { toast('未识别到有效网址或 sk- 密钥'); return false; }
+            if (!added) { toast(skipped ? '站点已存在，未重复导入' : '未识别到有效网址或 sk- 密钥'); return false; }
             saveStore(); render(); toast('已导入 ' + added + ' 个站点，后台识别余额与签到中…');
             void (async () => { for (const s of store.sites.slice(0, added)) { await detectCapabilities(s); if (s.apiKey) await queryBalance(s, true); } render(); })();
           }
@@ -678,7 +719,8 @@
   }
 
   function exportJson() {
-    const blob = new Blob([JSON.stringify({ ribbonKey: 1, exportedAt: new Date().toISOString(), groups: store.groups, sites: store.sites }, null, 2)], { type: 'application/json' });
+    if (!confirm('JSON 备份含明文 API Key、访问令牌、Cookie 和代理地址。请仅保存在自己的设备上，切勿公开分享。继续导出？')) return;
+    const blob = new Blob([JSON.stringify({ ribbonKey: 1, theme: store.theme, proxyUrl: store.proxyUrl, ratio: store.ratio, exportedAt: new Date().toISOString(), groups: store.groups, sites: store.sites }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ribbonkey-backup-' + todayKey() + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500); toast('已导出 ' + store.sites.length + ' 个站点备份');
   }
@@ -696,8 +738,30 @@
     return null;
   }
 
-  function importParsedJson(j) {
+  function identity(s) {
+    const clean = v => String(v || '').trim().replace(/\/+$/, '');
+    return JSON.stringify([clean(s.url), clean(s.apiBase), clean(s.name), clean(s.checkinUrl), s.apiKey || '', s.userId || '', s.accessToken || '', s.cookie || '']);
+  }
+  function importBackup(j) {
+    const stats = { skipped: 0, restored: false };
+    const added = importParsedJson(j, stats);
+    if (!added && !stats.skipped && !stats.restored) { toast('未找到可导入的站点或设置'); return false; }
+    toast('新增 ' + added + ' 个站点' + (stats.skipped ? '，跳过重复 ' + stats.skipped + ' 个' : '') + (stats.restored ? '，设置已恢复' : ''));
+  }
+  function importParsedJson(j, stats = { skipped: 0 }) {
     if (!j || typeof j !== 'object') return 0;
+    if (j.ribbonKey === 1 && Array.isArray(j.sites)) {
+      if (THEMES.some(t => t.id === j.theme)) { applyTheme(j.theme, false); stats.restored = true; }
+      if (Number.isFinite(j.ratio) && j.ratio > 0) { store.ratio = j.ratio; stats.restored = true; }
+      if (typeof j.proxyUrl === 'string' && j.proxyUrl !== store.proxyUrl) {
+        const proxy = j.proxyUrl.trim();
+        if ((!proxy || /^https:\/\/[^\s]+$/i.test(proxy)) && confirm(proxy
+          ? '恢复代理后，所有站点的请求和凭证都会经过以下地址。仅在确认是自己的代理时允许：\n' + proxy
+          : '备份未设置代理，是否清空当前代理？')) {
+          store.proxyUrl = proxy; stats.restored = true;
+        }
+      }
+    }
     const nested = Array.isArray(j) ? null : findNestedContainer(j);
     const rawGroups = [].concat(
       Array.isArray(j.groups) ? j.groups : [],
@@ -715,7 +779,7 @@
       if (Array.isArray(presets) && presets.length) arr = presets;
     }
 
-    if (!arr.length) return 0;
+    const seen = new Set(store.sites.map(identity));
     let added = 0;
     arr.forEach(raw => {
       if (!raw || typeof raw !== 'object') return;
@@ -724,7 +788,7 @@
       const apiBase = String(raw.apiBase || raw.api_base || raw.api || raw.baseUrl || raw.base_url || raw.endpoint || '').trim();
       if (!name && !url && !apiBase) return;
       const origin = getOrigin(url || apiBase);
-      store.sites.push({
+      const candidate = {
         id: uid(),
         name: (name || origin.replace(/^https?:\/\//, '') || '导入站点').slice(0, 40),
         url: url || origin,
@@ -750,10 +814,14 @@
         lastCheckinMsg: String(raw.lastCheckinMsg || ''),
         modelsCache: Array.isArray(raw.modelsCache) ? raw.modelsCache : [],
         createdAt: Number(raw.createdAt) || Date.now(),
-      });
+      };
+      const key = identity(candidate);
+      if (seen.has(key)) { stats.skipped++; return; }
+      seen.add(key); store.sites.push(candidate);
       added++;
     });
-    if (added) { saveStore(); render(); setTimeout(() => void autoRefreshBalances(true), 250); }
+    if (added || stats.restored || rawGroups.length) { saveStore(); render(); }
+    if (added) setTimeout(() => void autoRefreshBalances(false), 250);
     return added;
   }
 
@@ -788,9 +856,7 @@
       try {
         const text = (await readFileText(f)).replace(/^\uFEFF/, '').trim();
         const j = JSON.parse(text);
-        const added = importParsedJson(j);
-        if (!added) return toast('文件中未找到可导入的站点数据');
-        toast('成功导入 ' + added + ' 个站点 🎀');
+        importBackup(j);
       } catch {
         toast('备份文件格式无效，请确认是 JSON 备份文件');
       } finally {
@@ -826,15 +892,12 @@
     if (!needManual.length) return toast('一键签到完成！成功 ' + ok + ' 个站点');
     openModal({
       title: '待手动签到 (' + needManual.length + ')',
-      bodyHTML: (ok ? '<p class="subtxt">已自动签到成功 ' + ok + ' 个站点。以下站点需网页手动打卡：</p>' : '<p class="subtxt">以下待签到站点未配置自动令牌（或需人机验证），可点「去签到」打开并打卡：</p>') + '<div class="sheet">' + needManual.map(s => '<div class="srow"><span class="sv plain"><b>' + esc(s.name) + '</b>' + (s.note ? '<br><span style="font-size:11px;opacity:.65">' + esc(s.note) + '</span>' : '') + '</span><button type="button" class="cpbtn" data-mo="' + esc(s.id) + '">去签到</button><button type="button" class="cpbtn" data-md="' + esc(s.id) + '">打卡</button></div>').join('') + '</div>',
+      bodyHTML: (ok ? '<p class="subtxt">已自动签到成功 ' + ok + ' 个站点。以下站点需网页手动打卡：</p>' : '<p class="subtxt">以下待签到站点未配置自动令牌（或需人机验证），点「去签到」打开网站，签到成功后再点「打卡」：</p>') + '<div class="sheet">' + needManual.map(s => '<div class="srow"><span class="sv plain"><b>' + esc(s.name) + '</b>' + (s.note ? '<br><span style="font-size:11px;opacity:.65">' + esc(s.note) + '</span>' : '') + '</span><button type="button" class="cpbtn" data-mo="' + esc(s.id) + '">去签到</button><button type="button" class="cpbtn" data-md="' + esc(s.id) + '">打卡</button></div>').join('') + '</div>',
       buttons: [{ label: '完成', primary: true }],
     });
     document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => {
       const s = store.sites.find(x => x.id === b.dataset.mo); if (!s) return;
-      const u = s.checkinUrl && /^https?:\/\//i.test(s.checkinUrl) ? s.checkinUrl : (getOrigin(s.url || s.apiBase) || s.url);
-      if (u) window.open(u, '_blank', 'noopener');
-      s.lastCheckinDate = todayKey(); s.lastCheckinAt = Date.now(); s.lastCheckinMsg = '手动打卡';
-      saveStore(); b.textContent = '已打开'; render();
+      visitCheckin(s);
     });
     document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
       const s = store.sites.find(x => x.id === b.dataset.md); if (!s) return;
@@ -923,8 +986,8 @@
     let composing = false;
     const qIn = $('q-in');
     qIn.addEventListener('compositionstart', () => { composing = true; });
-    qIn.addEventListener('compositionend', () => { composing = false; query = qIn.value; renderListOnly(); });
-    qIn.addEventListener('input', () => { if (!composing) { query = qIn.value; renderListOnly(); } });
+    qIn.addEventListener('compositionend', () => { composing = false; query = qIn.value; if (batchMode) render(); else renderListOnly(); });
+    qIn.addEventListener('input', () => { if (!composing) { query = qIn.value; if (batchMode) render(); else renderListOnly(); } });
   }
 
   function getVisibleSites() {
@@ -1036,13 +1099,17 @@
     grpRail.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { filter = filter === b.dataset.tab ? 'all' : b.dataset.tab; render(); });
     $('btn-grp').onclick = openGroupManager;
 
+    const visible = batchMode ? getVisibleSites() : [];
+    if (batchMode) {
+      const ids = new Set(visible.map(s => s.id));
+      for (const id of picked) if (!ids.has(id)) picked.delete(id);
+    }
     renderListOnly();
 
     const batchSlot = $('rk-batch');
     if (batchMode) {
-      const visible = getVisibleSites();
       batchSlot.innerHTML = '<div class="batch-bar"><span style="font-size:12px">已选 ' + picked.size + ' 项</span><div style="display:flex;gap:6px"><button type="button" id="b-all">全选</button><button type="button" id="b-ref">查余额</button><button type="button" id="b-del" class="danger">删除</button><button type="button" id="b-done">完成</button></div></div>';
-      $('b-all').onclick = () => { if (picked.size === visible.length) picked.clear(); else visible.forEach(s => picked.add(s.id)); render(); };
+      $('b-all').onclick = () => { if (visible.every(s => picked.has(s.id))) picked.clear(); else visible.forEach(s => picked.add(s.id)); render(); };
       $('b-ref').onclick = async () => { const list = sites.filter(s => picked.has(s.id)); if (!list.length) return toast('请先选择站点'); let ok = 0; for (const s of list) { if (await queryBalance(s, true)) ok++; } render(); toast('已刷新 ' + ok + '/' + list.length + ' 个站点余额'); };
       $('b-del').onclick = () => { if (!picked.size) return; if (!confirm('确定批量删除选中的 ' + picked.size + ' 个站点吗？')) return; store.sites = store.sites.filter(s => !picked.has(s.id)); picked.clear(); batchMode = false; saveStore(); render(); toast('批量删除完成'); };
       $('b-done').onclick = () => { batchMode = false; picked.clear(); render(); };
@@ -1080,10 +1147,20 @@
 
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+  let renderedDay = todayKey(), dayTimer;
+  function syncDay() {
+    clearTimeout(dayTimer);
+    const day = todayKey();
+    if (day !== renderedDay) { renderedDay = day; render(); }
+    const next = new Date();
+    next.setHours(24, 0, 0, 100);
+    dayTimer = setTimeout(syncDay, Math.max(100, next.getTime() - Date.now()));
+  }
+  syncDay();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void autoRefreshBalances(false);
+    if (document.visibilityState === 'visible') { syncDay(); void autoRefreshBalances(false); }
   });
-  window.addEventListener('pageshow', () => { void autoRefreshBalances(false); });
+  window.addEventListener('pageshow', () => { syncDay(); void autoRefreshBalances(false); });
 
   render();
   setTimeout(() => void autoRefreshBalances(false), 500);
